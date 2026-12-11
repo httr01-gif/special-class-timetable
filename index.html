@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>특수학급 시간표 도우미</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+<style>
+:root{
+  --bg:#f4f6f9; --line:#dfe3ea; --text:#222; --muted:#6b7280; --main:#2b5fb4; --mainL:#e6eefb;
+  --P:#2f6fd6; --PL:#dbe8ff;   /* 특수학급 수업 */
+  --S:#d9731a; --SL:#ffe7cf;   /* 통합 + 지원 */
+  --NL:#ffffff;                /* 원적학급 통합 */
+  --err:#d93a3a; --errL:#fde3e3; --ok:#1f8a4c; --okL:#e2f5e9;
+  --save:#1f8a4c; --xls:#2b5fb4; --reset:#d93a3a;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Malgun Gothic","맑은 고딕","Apple SD Gothic Neo",sans-serif;background:var(--bg);color:var(--text);font-size:14px}
+header{background:#fff;border-bottom:1px solid var(--line);padding:10px 20px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;position:sticky;top:0;z-index:20}
+header h1{font-size:18px;margin:0;color:var(--main)}
+header .info{color:var(--muted);font-size:13px}
+header .sp{flex:1}
+#status{font-size:12px;color:var(--muted)}
+#status.bad{color:var(--err);font-weight:bold}
+.hb{font-family:inherit;font-size:13.5px;font-weight:bold;padding:8px 14px;border-radius:6px;border:none;color:#fff;cursor:pointer}
+.hb.save{background:var(--save)} .hb.load{background:#5f6b7a} .hb.xls{background:var(--xls)} .hb.reset{background:#fff;color:var(--reset);border:1.5px solid var(--reset)}
+.hb:hover{filter:brightness(1.08)}
+.menuwrap{position:relative}
+.menu{position:absolute;right:0;top:42px;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.12);width:300px;padding:6px;display:none}
+.menu.on{display:block}
+.menu button{display:block;width:100%;text-align:left;background:none;border:none;padding:10px 12px;border-radius:6px;cursor:pointer;font-family:inherit;font-size:14px}
+.menu button:hover{background:var(--mainL)}
+.menu small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+nav{display:flex;gap:6px;padding:12px 20px 0;max-width:1400px;margin:0 auto}
+nav button{font-family:inherit;font-size:15px;border:1px solid var(--line);border-bottom:none;background:#e9edf3;padding:11px 20px;border-radius:8px 8px 0 0;cursor:pointer;color:var(--muted)}
+nav button.on{background:#fff;color:var(--main);font-weight:bold;border-color:var(--main);border-top-width:3px}
+.badge{display:inline-block;min-width:20px;padding:0 6px;border-radius:10px;background:var(--err);color:#fff;font-size:11.5px;margin-left:5px}
+main{padding:0 20px 60px;max-width:1400px;margin:0 auto}
+.card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:16px 18px;margin-bottom:14px}
+main>.card:first-child,main>.grid2:first-child{border-top-left-radius:0}
+.card h2{font-size:16px;margin:0 0 12px;color:var(--main)}
+.card h3{font-size:14px;margin:16px 0 8px}
+.row{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+input,select{font-family:inherit;font-size:14px;padding:6px 8px;border:1px solid #c9ced8;border-radius:5px;background:#fff;color:var(--text)}
+input[type=number]{width:90px}
+.b{font-family:inherit;font-size:13px;padding:7px 14px;border-radius:5px;border:1px solid var(--main);background:var(--main);color:#fff;cursor:pointer}
+.b2{font-family:inherit;font-size:13px;padding:7px 12px;border-radius:5px;border:1px solid #c9ced8;background:#fff;color:var(--text);cursor:pointer}
+.b2:hover{background:#f1f3f7}
+.sm{padding:4px 9px;font-size:12.5px}
+.del{border-color:#e6b4b4;color:var(--err)}
+.hint{font-size:12.5px;color:var(--muted);margin:6px 0;line-height:1.6}
+.seg{display:inline-flex;border:1px solid #c9ced8;border-radius:6px;overflow:hidden}
+.seg button{font-family:inherit;border:none;background:#fff;padding:8px 18px;cursor:pointer;font-size:14px;border-right:1px solid #c9ced8}
+.seg button:last-child{border-right:none}
+.seg button.on{background:var(--main);color:#fff;font-weight:bold}
+.pills{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+.pill{border:1px solid #c9ced8;background:#fff;border-radius:16px;padding:6px 14px;cursor:pointer;font-size:13.5px;font-family:inherit}
+.pill.on{background:var(--main);color:#fff;border-color:var(--main)}
+.pill .x{color:var(--err);font-weight:bold;margin-left:4px}
+.pill.on .x{color:#ffd0d0}
+table{border-collapse:collapse;width:100%}
+.lt th,.lt td{border:1px solid var(--line);padding:6px 8px;text-align:left;font-size:13px}
+.lt th{background:#f1f3f7;font-weight:normal;color:var(--muted)}
+.lt input,.lt select{width:100%;padding:4px 6px}
+.lt tr.sel td{background:var(--mainL)}
+.tt{table-layout:fixed}
+.tt th,.tt td{border:1px solid #cfd5df;text-align:center;vertical-align:top}
+.tt th{background:#3d5a80;color:#fff;padding:7px;font-size:13px}
+.tt th.sl{width:64px;background:#eef1f6;color:var(--text)}
+.tt td{padding:4px;height:56px;font-size:12.5px}
+.tt td input{width:100%;border:none;text-align:center;background:transparent;padding:9px 2px}
+.tt td input:focus{background:#fffbe6;outline:1px solid var(--main)}
+.c{cursor:pointer;user-select:none}
+.tt .sub{font-weight:bold;font-size:13px;min-height:16px}
+.tt .md{font-size:11px;margin:1px 0 3px;font-weight:bold}
+.tt td select{width:100%;font-size:12px;padding:2px;margin-top:2px}
+.mP{background:var(--PL)} .mP .md{color:var(--P)}
+.mS{background:var(--SL)} .mS .md{color:var(--S)}
+.mN{background:var(--NL)} .mN .md{color:#a0a6b0}
+.lunch.mN{background:#f3f4f6}
+.c:hover{filter:brightness(.96)}
+td.bad{outline:3px solid var(--err);outline-offset:-3px}
+td.off{background:repeating-linear-gradient(45deg,#eef0f3,#eef0f3 6px,#e2e5ea 6px,#e2e5ea 12px)!important;color:var(--muted)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;margin:8px 0}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend i{display:inline-block;width:16px;height:16px;border-radius:3px;border:1px solid #cfd5df}
+.tag{display:inline-block;padding:1px 6px;border-radius:4px;font-size:11.5px;margin:1px;line-height:1.5}
+.tP{background:var(--PL);color:var(--P)} .tS{background:var(--SL);color:#a35410}
+.tA{background:#e3e9f5;color:#2b4a7d} .tW{background:#eceef1;color:#4b5563}
+.tE{background:var(--errL);color:var(--err);font-weight:bold}
+.sw{display:flex;margin-top:3px;border:1px solid #c9ced8;border-radius:5px;overflow:hidden}
+.sw button{flex:1;border:none;background:#fff;font-family:inherit;font-size:11.5px;padding:4px 0;cursor:pointer;color:#6b7280}
+.sw button+button{border-left:1px solid #c9ced8}
+.sw button.onP{background:var(--P);color:#fff;font-weight:bold}
+.sw button.onH{background:#5f6b7a;color:#fff;font-weight:bold}
+.sw button.onX{background:#e5e7eb;color:#374151;font-weight:bold}
+.sw button.onO{background:var(--S);color:#fff;font-weight:bold}
+.sw.sup{width:86%;margin-left:7%}
+.issue{display:flex;gap:10px;align-items:center;padding:9px 10px;border-bottom:1px solid var(--line)}
+.issue .lv{font-size:12px;padding:2px 9px;border-radius:4px;white-space:nowrap;font-weight:bold}
+.lv.err{background:var(--errL);color:var(--err)} .lv.warn{background:#fff3d6;color:#9a6700}
+.issue .m{flex:1}
+.grid2{display:grid;grid-template-columns:minmax(300px,360px) 1fr;gap:14px}
+@media(max-width:1000px){.grid2{grid-template-columns:1fr}}
+.empty{padding:30px;text-align:center;color:var(--muted)}
+.steps{margin:0;padding-left:20px;line-height:1.9}
+.cnt{font-size:12px;color:var(--muted);font-weight:normal}
+.kv{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;margin:4px 0 8px}
+.kv b{font-size:15px}
+.tool{background:#f7f9fc;padding:10px 12px;border-radius:6px;display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin:8px 0}
+@media print{
+  header,nav,.noprint,button,.hint{display:none!important}
+  body{background:#fff} main{padding:0;max-width:none}
+  .card{border:none;padding:0;margin-bottom:18px;page-break-inside:avoid}
+  .sw{border:none} .sw button:not([class^=on]){display:none} .tt td select{border:none;appearance:none;-webkit-appearance:none;background:transparent}
+  .tt td,.tt th,.mP,.mS,.tag{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>특수학급 시간표 도우미</h1>
+  <span class="info" id="hdrInfo"></span>
+  <span class="sp"></span>
+  <span id="status"></span>
+  <div class="menuwrap">
+    <button class="hb save" onclick="toggleMenu(event)">저장하기 ▾</button>
+    <div class="menu" id="saveMenu">
+      <button onclick="expAll()"><b>전체 저장</b><small>모든 내용을 파일 하나로 저장합니다. 작업 후 꼭 저장해 두세요.</small></button>
+      <button onclick="expCommon()"><b>공통 정보 저장</b><small>대표 교사용: 설정, 원적학급 시간표, 지원인력을 다른 선생님께 보낼 때</small></button>
+      <button onclick="expClsPick()"><b>우리 학급만 저장</b><small>학급 교사용: 내 학급 학생 시간표를 대표 교사에게 보낼 때</small></button>
+    </div>
+  </div>
+  <button class="hb load" onclick="impAny()">불러오기</button>
+  <button class="hb xls" onclick="expXlsx()">엑셀 출력</button>
+  <button class="hb reset" onclick="resetAll()">초기화</button>
+</header>
+<nav id="tabs"></nav>
+<main id="view"></main>
+
+<script>
+/* ===== 기본값 ===== */
+const LS = 'sped_timetable_v2';
+const ML = {'':'원적학급 통합', P:'특수학급 수업', S:'통합 + 지원'};
+const TYPE = {aide:'특수교육실무사', sw:'사회복무요원'};
+const LEVEL = {ele:{n:'초등학교',g:6,slots:['1','2','3','4','점심','5','6']}, mid:{n:'중학교',g:3,slots:['1','2','3','4','점심','5','6','7']}, high:{n:'고등학교',g:3,slots:['1','2','3','4','점심','5','6','7']}};
+const TABS = [['set','① 설정'],['hr','② 원적학급 시간표'],['stu','③ 학생 시간표'],['res','④ 결과 보기']];
+
+function def(){ return {v:2, school:'', year:'', level:'mid', days:['월','화','수','목','금'], slots:[...LEVEL.mid.slots], classes:[], staff:[], homerooms:{}, seq:0}; }
+function uid(){ return Math.random().toString(36).slice(2,10); }
+function esc(s){ return String(s ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function norm(o){
+  o = Object.assign(def(), o||{});
+  if(!LEVEL[o.level]) o.level='mid';
+  o.classes = (o.classes||[]).map(c=>Object.assign({id:uid(),name:'',teacher:'',students:[]},c));
+  o.classes.forEach(c=>c.students = (c.students||[]).map(s=>Object.assign({id:uid(),code:'',grade:'',hr:'',sched:{}},s)));
+  o.staff = (o.staff||[]).map(s=>Object.assign({id:uid(),type:'aide',name:'',off:{}},s));
+  o.homerooms = o.homerooms||{};
+  for(const k in o.homerooms) o.homerooms[k] = Object.assign({grid:{}}, o.homerooms[k]);
+  return o;
+}
+function load(){ try{ const t=localStorage.getItem(LS)||localStorage.getItem('sped_timetable_v1'); if(t) return norm(JSON.parse(t)); }catch(e){} return def(); }
+let S = load();
+let UI = {tab: S.classes.length?'stu':'set', cls:null, stu:null, hr:null, res:'cls', rcls:null, staff:null, offEdit:false};
+
+function setStatus(t,bad){ const el=document.getElementById('status'); el.textContent=t; el.className=bad?'bad':''; }
+function save(){ try{ localStorage.setItem(LS, JSON.stringify(S)); setStatus('자동 저장됨 '+new Date().toTimeString().slice(0,5)); }catch(e){ setStatus('브라우저 저장 불가: [저장하기]로 파일 저장 필요', true); } }
+function commit(){ save(); render(); }
+function today(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+const K=(d,i)=>d+'-'+i;
+function keys(){ const r=[]; S.days.forEach((_,d)=>S.slots.forEach((_,i)=>r.push(K(d,i)))); return r; }
+function slLabel(sl){ return /^\d+$/.test(sl)? sl+'교시' : sl; }
+function slotName(k){ const [d,i]=k.split('-').map(Number); return S.days[d]+' '+slLabel(S.slots[i]); }
+function isLunch(k){ return /점심/.test(S.slots[+k.split('-')[1]]||''); }
+function cmpKo(a,b){ return String(a).localeCompare(String(b),'ko',{numeric:true}); }
+
+/* ===== 조회 ===== */
+function allStu(){ const r=[]; S.classes.forEach(c=>c.students.forEach(s=>r.push({s,c}))); return r; }
+function findStu(id){ return allStu().find(x=>x.s.id===id); }
+function staffById(id){ return S.staff.find(x=>x.id===id); }
+function hrNames(){ const set=new Set(Object.keys(S.homerooms)); allStu().forEach(({s})=>{ if(s.hr) set.add(s.hr); }); return [...set].sort(cmpKo); }
+function locOf(s,c,m){ return m==='P' ? 'C:'+c.id : 'H:'+(s.hr||'?'); }
+function locLabel(loc){ if(loc.startsWith('C:')){ const c=S.classes.find(x=>x.id===loc.slice(2)); return c?c.name:'특수학급'; } return '원적 '+loc.slice(2); }
+let IDX={};
+function buildIdx(){
+  IDX={}; S.staff.forEach(st=>IDX[st.id]={});
+  allStu().forEach(({s,c})=>{ for(const k in s.sched){ const e=s.sched[k]; if(!e||!e.m||!e.st||!IDX[e.st]) continue;
+    (IDX[e.st][k]=IDX[e.st][k]||[]).push({s,c,m:e.m,loc:locOf(s,c,e.m)}); } });
+}
+function locsAt(id,k){ return [...new Set(((IDX[id]||{})[k]||[]).map(x=>x.loc))]; }
+function isBad(id,k){ const st=staffById(id); return locsAt(id,k).length>1 || (locsAt(id,k).length && st && st.off[k]); }
+
+function issues(){
+  buildIdx(); const r=[];
+  S.staff.forEach(st=>keys().forEach(k=>{
+    const locs=locsAt(st.id,k);
+    if(locs.length>1) r.push({lv:'err',msg:`${st.name}: ${slotName(k)}에 ${locs.map(locLabel).join(', ')} 동시 배정`,go:()=>{UI.tab='res';UI.res='staff';UI.staff=st.id;}});
+    if(locs.length && st.off[k]) r.push({lv:'err',msg:`${st.name}: ${slotName(k)}은 근무 외 시간인데 배정됨`,go:()=>{UI.tab='res';UI.res='staff';UI.staff=st.id;}});
+  }));
+  allStu().forEach(({s,c})=>{
+    const nm=`${s.code} (${c.name})`; const go=()=>{UI.tab='stu';UI.cls=c.id;UI.stu=s.id;};
+    if(!s.hr) r.push({lv:'warn',msg:`${nm}: 원적학급 미입력`,go});
+    const miss=keys().filter(k=>(s.sched[k]||{}).m==='S'&&!s.sched[k].st);
+    if(miss.length) r.push({lv:'warn',msg:`${nm}: 지원 인력 미배정 ${miss.length}시간 (${miss.slice(0,4).map(slotName).join(', ')}${miss.length>4?' 외':''})`,go});
+  });
+  hrNames().forEach(h=>{ if(allStu().some(({s})=>s.hr===h) && !(S.homerooms[h]&&Object.values(S.homerooms[h].grid).some(v=>v)))
+    r.push({lv:'warn',msg:`원적학급 ${h}: 시간표가 비어 있음`,go:()=>{UI.tab='hr';UI.hr=h;}}); });
+  return r;
+}
+
+/* ===== 공통 렌더 ===== */
+function render(){
+  buildIdx();
+  document.getElementById('hdrInfo').textContent=[S.school, S.year&&S.year+'학년도', LEVEL[S.level].n].filter(Boolean).join(' ');
+  const n=issues().length;
+  document.getElementById('tabs').innerHTML = TABS.map(([id,t])=>`<button class="${UI.tab===id?'on':''}" onclick="go('${id}')">${t}${id==='res'&&n?`<span class="badge">${n}</span>`:''}</button>`).join('');
+  document.getElementById('view').innerHTML = {set:vSet,hr:vHr,stu:vStu,res:vRes}[UI.tab]();
+}
+function go(t){ UI.tab=t; render(); window.scrollTo(0,0); }
+function toggleMenu(e){ e.stopPropagation(); document.getElementById('saveMenu').classList.toggle('on'); }
+document.addEventListener('click',()=>document.getElementById('saveMenu').classList.remove('on'));
+
+/* ===== ① 설정 ===== */
+function vSet(){
+  const na=S.staff.filter(x=>x.type==='aide').length, ns=S.staff.filter(x=>x.type==='sw').length;
+  let h='';
+  if(!S.classes.length) h+=`<div class="card"><h2>사용 순서</h2><ol class="steps">
+    <li><b>① 설정</b>: 학교급, 특수학급 수, 학생 수, 지원인력 인원 입력</li>
+    <li><b>② 원적학급 시간표</b>: 엑셀 파일로 가져오거나 직접 입력</li>
+    <li><b>③ 학생 시간표</b>: 칸을 눌러 특수학급 수업과 지원 시간을 지정하고 인력 배정</li>
+    <li><b>④ 결과 보기</b>: 학급별, 인력별 시간표와 중복 배정 점검</li></ol>
+    <p class="hint">학생 이름 대신 코드(S-01)를 사용하세요. 내용은 이 PC 브라우저에만 저장되므로 작업 후 [저장하기]로 파일을 저장해 두세요.</p>
+    <button class="b2" onclick="loadSample()">예시 데이터로 살펴보기</button></div>`;
+  h+=`<div class="card"><h2>학교 정보</h2>
+    <div class="row">
+      <label>학교명<input value="${esc(S.school)}" onchange="S.school=this.value;commit()"></label>
+      <label>학년도<input value="${esc(S.year)}" style="width:90px" onchange="S.year=this.value;commit()"></label>
+      <label>학교급<div class="seg">${Object.entries(LEVEL).map(([k,v])=>`<button class="${S.level===k?'on':''}" onclick="setLevel('${k}')">${v.n}</button>`).join('')}</div></label>
+    </div>
+    <div class="row"><label style="flex:1">하루 시간 구성 (학교급을 고르면 자동 입력, 필요하면 수정)
+      <input id="f_slots" value="${esc(S.slots.join(', '))}" onchange="setSlots(this.value)"></label></div></div>
+  <div class="card"><h2>인원 설정</h2>
+    <div class="row">
+      <label>특수학급 수<input type="number" id="f_nc" min="1" max="15" value="${S.classes.length||1}"></label>
+      <label>특수교육실무사<input type="number" id="f_na" min="0" max="30" value="${na}"></label>
+      <label>사회복무요원<input type="number" id="f_ns" min="0" max="30" value="${ns}"></label>
+      <button class="b" onclick="applyCounts()">인원 적용</button>
+    </div>`;
+  if(S.classes.length){
+    h+=`<h3>특수학급</h3><table class="lt"><tr><th>학급명</th><th>담당 교사</th><th style="width:120px">학생 수</th></tr>
+    ${S.classes.map(c=>`<tr><td><input value="${esc(c.name)}" onchange="setCls('${c.id}','name',this.value)"></td>
+      <td><input value="${esc(c.teacher)}" onchange="setCls('${c.id}','teacher',this.value)"></td>
+      <td><input type="number" id="cnt_${c.id}" min="0" max="30" value="${c.students.length}"></td></tr>`).join('')}</table>
+    <p class="hint">학생 수를 바꾼 뒤 [인원 적용]을 누르세요. 줄이면 목록의 마지막 학생부터 삭제됩니다.</p>`;
+  }
+  if(S.staff.length){
+    h+=`<h3>지원인력</h3><table class="lt"><tr><th style="width:150px">구분</th><th>이름(또는 호칭)</th><th style="width:70px"></th></tr>
+    ${S.staff.map(st=>`<tr><td><span class="tag ${st.type==='aide'?'tA':'tW'}">${TYPE[st.type]}</span></td>
+      <td><input value="${esc(st.name)}" onchange="setStaff('${st.id}',this.value)"></td>
+      <td><button class="b2 sm del" onclick="delStaff('${st.id}')">삭제</button></td></tr>`).join('')}</table>`;
+  }
+  return h+`</div>`;
+}
+function hasData(){ return allStu().some(({s})=>Object.keys(s.sched).length) || Object.values(S.homerooms).some(h=>Object.values(h.grid).some(v=>v)); }
+function setLevel(l){
+  if(l===S.level) return;
+  const newSlots=LEVEL[l].slots;
+  if(newSlots.join('|')!==S.slots.join('|')){
+    if(hasData() && !confirm(`${LEVEL[l].n}로 바꾸면 하루 시간 구성이 ${newSlots.map(slLabel).join(', ')}(으)로 바뀝니다. 이미 입력한 시간표가 어긋날 수 있습니다. 계속할까요?`)) return;
+    S.slots=[...newSlots];
+  }
+  S.level=l;
+  allStu().forEach(({s})=>{ if(+s.grade>LEVEL[l].g) s.grade=''; });
+  commit();
+}
+function setSlots(v){
+  const sl=v.split(/[,，]/).map(x=>x.trim()).filter(Boolean); if(!sl.length) return render();
+  if(sl.length!==S.slots.length && hasData() && !confirm('시간 개수가 바뀌면 입력한 시간표가 어긋날 수 있습니다. 계속할까요?')) return render();
+  S.slots=sl; commit();
+}
+function setCls(id,f,v){ S.classes.find(x=>x.id===id)[f]=v; commit(); }
+function setStaff(id,v){ staffById(id).name=v; commit(); }
+function clearStaffRefs(id){ allStu().forEach(({s})=>{ for(const k in s.sched) if(s.sched[k].st===id) s.sched[k].st=''; }); }
+function delStaff(id){ const st=staffById(id); if(!confirm(`[${st.name}] 삭제할까요? 배정도 함께 해제됩니다.`)) return; clearStaffRefs(id); S.staff=S.staff.filter(x=>x.id!==id); commit(); }
+function newStudent(){ S.seq=(S.seq||0)+1; return {id:uid(),code:'S-'+String(S.seq).padStart(2,'0'),grade:'',hr:'',sched:{}}; }
+function applyCounts(){
+  const nc=Math.max(1,parseInt(document.getElementById('f_nc').value)||1);
+  const want={}; S.classes.forEach(c=>{ const el=document.getElementById('cnt_'+c.id); if(el) want[c.id]=Math.max(0,parseInt(el.value)||0); });
+  if(nc<S.classes.length){ const rm=S.classes.slice(nc); if(rm.some(c=>c.students.length)&&!confirm(`${rm.map(c=>c.name).join(', ')}과(와) 소속 학생이 삭제됩니다. 계속할까요?`)) return; S.classes=S.classes.slice(0,nc); }
+  while(S.classes.length<nc) S.classes.push({id:uid(),name:'특수학급'+(S.classes.length+1),teacher:'',students:[]});
+  for(const c of S.classes){ if(!(c.id in want)) continue; const n=want[c.id];
+    if(n<c.students.length){ if(!confirm(`${c.name}: ${c.students.slice(n).map(s=>s.code).join(', ')} 학생이 삭제됩니다. 계속할까요?`)) return; c.students=c.students.slice(0,n); }
+    while(c.students.length<n) c.students.push(newStudent()); }
+  for(const [type,id,label] of [['aide','f_na','실무사'],['sw','f_ns','사회복무요원']]){
+    const n=Math.max(0,parseInt(document.getElementById(id).value)||0); let list=S.staff.filter(x=>x.type===type);
+    if(n<list.length){ const rm=list.slice(n); if(!confirm(`삭제 대상: ${rm.map(x=>x.name).join(', ')}\n계속할까요?`)) return;
+      rm.forEach(x=>clearStaffRefs(x.id)); const ids=new Set(rm.map(x=>x.id)); S.staff=S.staff.filter(x=>!ids.has(x.id)); }
+    list=S.staff.filter(x=>x.type===type); for(let i=list.length;i<n;i++) S.staff.push({id:uid(),type,name:label+(i+1),off:{}});
+  }
+  commit();
+}
+
+/* ===== ② 원적학급 시간표 ===== */
+function vHr(){
+  const names=hrNames(); if(UI.hr&&!names.includes(UI.hr)) UI.hr=null; if(!UI.hr&&names.length) UI.hr=names[0];
+  let h=`<div class="card"><h2>원적학급 시간표</h2>
+    <div class="row noprint">
+      <button class="b" onclick="impHrXlsx()">엑셀 파일로 가져오기</button>
+      <button class="b2" onclick="tplXlsx()">엑셀 양식 내려받기</button>
+      <span style="flex:1"></span>
+      <label>원적학급 직접 추가<input id="newHr" placeholder="예: 3-2" style="width:110px"></label><button class="b2" onclick="addHr()">추가</button>
+    </div>
+    <p class="hint">엑셀 파일은 원적학급마다 시트 1개(시트 이름 = 학급명, 예: 3-2), 첫 행은 요일, 첫 열은 교시입니다.</p>
+    <div class="pills">${names.map(n=>`<button class="pill ${UI.hr===n?'on':''}" onclick="UI.hr='${esc(n)}';render()">${esc(n)}</button>`).join('')}</div></div>`;
+  if(!UI.hr) return h+`<div class="card empty">원적학급 시간표를 가져오거나 추가해 주세요.</div>`;
+  const g=(S.homerooms[UI.hr]||{grid:{}}).grid;
+  const users=allStu().filter(({s})=>s.hr===UI.hr).map(({s})=>s.code);
+  return h+`<div class="card"><h2>${esc(UI.hr)} 시간표 <span class="cnt">해당 학생: ${users.join(', ')||'없음'}</span></h2>
+    <table class="tt"><tr><th class="sl">시간</th>${S.days.map(d=>`<th>${d}</th>`).join('')}</tr>
+    ${S.slots.map((sl,i)=>`<tr><th class="sl">${esc(slLabel(sl))}</th>${S.days.map((_,d)=>`<td><input value="${esc(g[K(d,i)]||'')}" onchange="setHrCell('${K(d,i)}',this.value)"></td>`).join('')}</tr>`).join('')}</table>
+    <div class="row noprint" style="margin-top:10px"><button class="b2 sm del" onclick="delHr()">이 원적학급 삭제</button></div></div>`;
+}
+function ensureHr(n){ if(!S.homerooms[n]) S.homerooms[n]={grid:{}}; return S.homerooms[n]; }
+function addHr(){ const n=document.getElementById('newHr').value.trim(); if(!n) return; ensureHr(n); UI.hr=n; commit(); }
+function delHr(){ if(allStu().some(({s})=>s.hr===UI.hr)) return alert('이 원적학급에 소속된 학생이 있어 삭제할 수 없습니다.'); if(!confirm(UI.hr+' 시간표를 삭제할까요?')) return; delete S.homerooms[UI.hr]; UI.hr=null; commit(); }
+function setHrCell(k,v){ ensureHr(UI.hr).grid[k]=v.trim(); save(); }
+function fillFromAoa(name,aoa){
+  aoa=aoa.map(r=>(r||[]).map(x=>String(x??'').trim()));
+  while(aoa.length&&aoa[aoa.length-1].every(x=>!x)) aoa.pop();
+  if(!aoa.length) return 0;
+  if(aoa[0].some(x=>S.days.includes(x.replace(/요일$/,'')))) aoa=aoa.slice(1);
+  const fc=aoa.map(r=>r[0]||'');
+  if(fc.some(x=>x) && fc.filter(x=>x).every(x=>/교시$/.test(x)||S.slots.includes(x)||/^\d+$/.test(x)||/점심/.test(x))) aoa=aoa.map(r=>r.slice(1));
+  const g=ensureHr(name).grid; let n=0;
+  aoa.forEach((r,i)=>{ if(i>=S.slots.length) return; S.days.forEach((_,d)=>{ g[K(d,i)]=r[d]||''; if(r[d]) n++; }); });
+  return n;
+}
+function needX(){ if(!window.ExcelJS){ alert('엑셀 기능은 인터넷이 연결된 상태에서 사용할 수 있습니다.'); return false; } return true; }
+function pickFile(accept,cb){ const i=document.createElement('input'); i.type='file'; i.accept=accept; i.onchange=()=>{ if(i.files[0]) cb(i.files[0]); }; i.click(); }
+function cellText(v){ if(v==null) return ''; if(typeof v==='object'){ if(v.richText) return v.richText.map(t=>t.text).join(''); if('result' in v) return String(v.result??''); if(v.text) return String(v.text); return ''; } return String(v); }
+function impHrXlsx(){
+  if(!needX()) return;
+  pickFile('.xlsx',async f=>{
+    try{
+      const wb=new ExcelJS.Workbook(); await wb.xlsx.load(await f.arrayBuffer()); const done=[];
+      wb.eachSheet(ws=>{ const aoa=[]; ws.eachRow({includeEmpty:true},(row,ri)=>{ const v=row.values; aoa[ri-1]=[]; for(let c=1;c<v.length;c++) aoa[ri-1][c-1]=cellText(v[c]); });
+        for(let i=0;i<aoa.length;i++) aoa[i]=aoa[i]||[];
+        if(fillFromAoa(ws.name.trim(),aoa)) done.push(ws.name.trim()); });
+      if(done.length) UI.hr=done[0]; commit(); alert(`원적학급 ${done.length}개를 가져왔습니다.\n${done.join(', ')}`);
+    }catch(e){ alert('파일을 읽지 못했습니다: '+e.message); }
+  });
+}
+async function tplXlsx(){
+  if(!needX()) return;
+  const wb=new ExcelJS.Workbook(); const names=hrNames().length?hrNames():['1-1'];
+  names.forEach(n=>{ const g=(S.homerooms[n]||{grid:{}}).grid; const ws=wb.addWorksheet(sheetName(n));
+    ws.addRow(['교시',...S.days]); S.slots.forEach((sl,i)=>ws.addRow([slLabel(sl),...S.days.map((_,d)=>g[K(d,i)]||'')]));
+    ws.columns.forEach((c,i)=>c.width=i?12:9); ws.eachRow(r=>r.eachCell(c=>{ c.border=BORDER; c.alignment={horizontal:'center',vertical:'middle'}; }));
+    ws.getRow(1).eachCell(c=>{ c.fill=fill('3D5A80'); c.font={bold:true,color:{argb:'FFFFFFFF'}}; }); });
+  dlBuf(await wb.xlsx.writeBuffer(),'원적학급_시간표_양식.xlsx');
+}
+
+/* ===== ③ 학생 시간표 ===== */
+function gradeOpts(sel){ let o='<option value="">-</option>'; for(let g=1;g<=LEVEL[S.level].g;g++) o+=`<option value="${g}" ${String(sel)===String(g)?'selected':''}>${g}</option>`; return o; }
+function hrOpts(s){
+  const all=hrNames(); let list = s.grade ? all.filter(n=>n.startsWith(s.grade+'-')) : all;
+  if(!list.length) list=all; if(s.hr && !list.includes(s.hr)) list=[s.hr,...list];
+  return `<option value="">선택</option>`+list.map(n=>`<option ${n===s.hr?'selected':''}>${esc(n)}</option>`).join('');
+}
+function vStu(){
+  if(!S.classes.length) return `<div class="card empty">① 설정에서 특수학급 수와 학생 수를 먼저 입력해 주세요.</div>`;
+  if(!S.classes.find(c=>c.id===UI.cls)) UI.cls=S.classes[0].id;
+  const c=S.classes.find(x=>x.id===UI.cls);
+  if(UI.stu&&!c.students.find(s=>s.id===UI.stu)) UI.stu=null; if(!UI.stu&&c.students.length) UI.stu=c.students[0].id;
+  let h=`<div class="card noprint" style="padding-bottom:4px"><div class="pills">${S.classes.map(x=>`<button class="pill ${x.id===c.id?'on':''}" onclick="UI.cls='${x.id}';UI.stu=null;render()">${esc(x.name)} <span class="cnt">${x.students.length}명</span></button>`).join('')}</div></div>
+    <div class="grid2"><div class="card noprint"><h2>${esc(c.name)} 학생</h2>
+    <table class="lt"><tr><th>코드</th><th style="width:62px">학년</th><th style="width:92px">원적학급</th><th style="width:34px"></th></tr>
+    ${c.students.map(s=>`<tr class="${UI.stu===s.id?'sel':''}" style="cursor:pointer" onclick="if(!['INPUT','SELECT','BUTTON','OPTION'].includes(event.target.tagName)){UI.stu='${s.id}';render()}">
+      <td><input value="${esc(s.code)}" onchange="setStu('${s.id}','code',this.value)"></td>
+      <td><select onchange="setStu('${s.id}','grade',this.value)">${gradeOpts(s.grade)}</select></td>
+      <td><select onchange="setStu('${s.id}','hr',this.value)">${hrOpts(s)}</select></td>
+      <td><button class="b2 sm del" onclick="delStu('${s.id}')">×</button></td></tr>`).join('')}</table>
+    <div class="row" style="margin-top:8px"><button class="b2" onclick="addStu()">+ 학생 추가</button></div>
+    <p class="hint">원적학급 목록은 ②에서 가져온 학급 중 해당 학년 학급만 보입니다.</p></div>`;
+  const s=c.students.find(x=>x.id===UI.stu);
+  if(!s) return h+`<div class="card empty">학생을 추가해 주세요.</div></div>`;
+  const g=(S.homerooms[s.hr]||{grid:{}}).grid;
+  const subs=[...new Set(Object.values(g).filter(v=>v&&!/점심/.test(v)))].sort(cmpKo);
+  const cnt=m=>keys().filter(k=>(s.sched[k]||{}).m===m).length;
+  const miss=keys().filter(k=>(s.sched[k]||{}).m==='S'&&!s.sched[k].st).length;
+  h+=`<div class="card"><h2>${esc(s.code)} 개인 시간표 <span class="cnt">${esc(c.name)} / ${s.grade?s.grade+'학년 / ':''}원적학급 ${esc(s.hr||'미선택')}</span></h2>
+    <div class="kv"><span style="color:var(--P)">특수학급 <b>${cnt('P')}</b>시간</span><span style="color:var(--S)">원적학급 지원 <b>${cnt('S')}</b>시간</span>${miss?`<span style="color:var(--err)">인력 미배정 <b>${miss}</b>시간</span>`:''}</div>
+    <div class="legend"><span><i style="background:var(--PL)"></i>특수학급</span><span><i style="background:#fff"></i>원적학급 (지원 X)</span><span><i style="background:var(--SL)"></i>원적학급 (지원 O)</span></div>
+    <div class="tool noprint">
+      <label>교과 일괄 지정<select id="b_sub">${subs.length?subs.map(x=>`<option>${esc(x)}</option>`).join(''):'<option value="">원적학급 시간표 없음</option>'}</select></label>
+      <button class="b2 sm" style="border-color:var(--P);color:var(--P)" onclick="bulkSub('P')">특수학급</button>
+      <button class="b2 sm" style="border-color:var(--S);color:var(--S)" onclick="bulkSub('S')">원적학급 지원 O</button>
+      <button class="b2 sm" onclick="bulkSub('')">원적학급 지원 X</button>
+      <span style="width:16px"></span>
+      <label>인력 일괄 배정<select id="b_st"><option value="">선택</option>${S.staff.map(st=>`<option value="${st.id}">${esc(st.name)}</option>`).join('')}</select></label>
+      <button class="b2 sm" onclick="bulkSt()">미배정 지원 시간에 배정</button>
+    </div>
+    <table class="tt"><tr><th class="sl">시간</th>${S.days.map(d=>`<th>${d}</th>`).join('')}</tr>
+    ${S.slots.map((sl,i)=>`<tr><th class="sl">${esc(slLabel(sl))}</th>${S.days.map((_,d)=>stuCell(s,c,K(d,i),g)).join('')}</tr>`).join('')}</table>
+    <p class="hint">칸마다 특수학급 또는 원적학급을 고르고, 원적학급이면 보조인력 지원 여부를 고릅니다. 지원 O이면 보낼 인력을 선택합니다. 인력 목록의 '(다른 곳)'은 같은 시간에 이미 다른 곳에 배정된 인력입니다.</p></div></div>`;
+  return h;
+}
+function stuCell(s,c,k,g){
+  const e=s.sched[k]||{}; const m=e.m||'';
+  const bad=e.st&&isBad(e.st,k);
+  let h=`<td class="m${m||'N'} ${isLunch(k)?'lunch':''} ${bad?'bad':''}"><div class="sub">${esc(g[k]||'')}</div>
+    <div class="sw"><button class="${m==='P'?'onP':''}" onclick="setMode('${k}','P')">특수학급</button><button class="${m!=='P'?'onH':''}" onclick="setMode('${k}','')">원적학급</button></div>`;
+  if(m!=='P') h+=`<div class="sw sup"><button class="${m===''?'onX':''}" onclick="setMode('${k}','')">지원 X</button><button class="${m==='S'?'onO':''}" onclick="setMode('${k}','S')">지원 O</button></div>`;
+  if(m==='S'){
+    const my=locOf(s,c,m);
+    h+=`<select onchange="setCell('${k}','st',this.value)"><option value="">⚠ 인력 선택</option>`+
+      S.staff.map(st=>{ const other=locsAt(st.id,k).filter(l=>l!==my).length; const mark=st.off[k]?' (근무 외)':other?' (다른 곳)':'';
+        return `<option value="${st.id}" ${e.st===st.id?'selected':''}>${esc(st.name)}${mark}</option>`; }).join('')+`</select>`;
+  }
+  return h+'</td>';
+}
+function curStu(){ return findStu(UI.stu); }
+function setMode(k,m){
+  const {s}=curStu(); const e=s.sched[k]||{m:''};
+  if((e.m||'')===m) return;
+  if(!m) delete s.sched[k]; else s.sched[k]={m,st:''};
+  commit();
+}
+function setCell(k,f,v){ curStu().s.sched[k][f]=v; commit(); }
+function bulkSub(m){
+  const {s}=curStu(); const sub=document.getElementById('b_sub').value; if(!sub) return;
+  const g=(S.homerooms[s.hr]||{grid:{}}).grid;
+  keys().forEach(k=>{ if(g[k]===sub){ if(m) s.sched[k]={m,st:''}; else delete s.sched[k]; } });
+  commit();
+}
+function bulkSt(){
+  const {s,c}=curStu(); const id=document.getElementById('b_st').value; if(!id) return alert('배정할 인력을 선택해 주세요.');
+  const st=staffById(id); const skip=[];
+  keys().forEach(k=>{ const e=s.sched[k]; if(!e||e.m!=='S'||e.st) return;
+    if(st.off[k]||locsAt(id,k).filter(l=>l!==locOf(s,c,'S')).length){ skip.push(slotName(k)); return; } e.st=id; });
+  commit(); if(skip.length) alert(`[${st.name}] 근무 외 시간이거나 다른 곳에 배정된 시간이라 건너뜀\n${skip.join(', ')}`);
+}
+function setStu(id,f,v){ const {s}=findStu(id); s[f]=v.trim(); if(f==='grade'&&s.hr&&v&&!s.hr.startsWith(v+'-')) s.hr=''; commit(); }
+function addStu(){ const c=S.classes.find(x=>x.id===UI.cls); const s=newStudent(); c.students.push(s); UI.stu=s.id; commit(); }
+function delStu(id){ const {s,c}=findStu(id); if(!confirm(`${s.code} 학생을 삭제할까요?`)) return; c.students=c.students.filter(x=>x.id!==id); commit(); }
+
+/* ===== ④ 결과 보기 ===== */
+function vRes(){
+  const iss=issues();
+  const sub=[['cls','학급별 시간표'],['staff','지원인력별 시간표'],['all','학교 전체 인력 배치'],['chk',`점검${iss.length?` (${iss.length})`:''}`]];
+  let h=`<div class="card noprint" style="padding:12px 18px"><div class="seg">${sub.map(([k,t])=>`<button class="${UI.res===k?'on':''}" onclick="UI.res='${k}';render()">${t}</button>`).join('')}</div></div>`;
+  return h+({cls:rCls,staff:rStaff,all:rAll,chk:()=>rChk(iss)}[UI.res])();
+}
+function ttWrap(title,cell){
+  return `<table class="tt"><tr><th class="sl">시간</th>${S.days.map(d=>`<th>${d}</th>`).join('')}</tr>
+    ${S.slots.map((sl,i)=>`<tr><th class="sl">${esc(slLabel(sl))}</th>${S.days.map((_,d)=>cell(K(d,i))).join('')}</tr>`).join('')}</table>`;
+}
+function rCls(){
+  if(!S.classes.length) return `<div class="card empty">특수학급이 없습니다.</div>`;
+  if(!S.classes.find(c=>c.id===UI.rcls)) UI.rcls=S.classes[0].id;
+  const c=S.classes.find(x=>x.id===UI.rcls);
+  let h=`<div class="card"><div class="pills noprint">${S.classes.map(x=>`<button class="pill ${x.id===c.id?'on':''}" onclick="UI.rcls='${x.id}';render()">${esc(x.name)}</button>`).join('')}</div>
+    <h2>${esc(c.name)} 운영 시간표 <span class="cnt">${c.teacher?'담당 '+esc(c.teacher):''}</span></h2>
+    <div class="legend"><span><span class="tag tP">S-01</span>특수학급 수업 학생</span><span><span class="tag tA">실무사</span>학급 안 지원 인력</span><span><span class="tag tS">S-02 3-2</span>원적학급에서 지원받는 학생</span></div>`;
+  h+=ttWrap('',k=>{
+    const P=c.students.filter(s=>(s.sched[k]||{}).m==='P'), X=c.students.filter(s=>(s.sched[k]||{}).m==='S');
+    const st=[...new Set(P.map(s=>s.sched[k].st).filter(Boolean))].map(staffById).filter(Boolean);
+    return `<td style="text-align:left;${P.length?'background:var(--PL)':''}">${P.length?`<div class="cnt">${P.length}명</div>`:''}${P.map(s=>`<span class="tag tP" style="background:#fff">${esc(s.code)}</span>`).join('')}
+      ${st.map(x=>`<span class="tag ${x.type==='aide'?'tA':'tW'}">${esc(x.name)}</span>`).join('')}
+      ${X.length?`<div>${X.map(s=>`<span class="tag tS">${esc(s.code)} ${esc(s.hr)}</span>`).join('')}</div>`:''}</td>`;
+  });
+  h+=`<h3>학생별 시수</h3><table class="lt"><tr><th>코드</th><th>학년</th><th>원적학급</th><th>특수학급 수업</th><th>통합 + 지원</th><th>인력 미배정</th></tr>
+    ${c.students.map(s=>{ const v=Object.values(s.sched); const mi=v.filter(e=>e.m==='S'&&!e.st).length;
+      return `<tr><td>${esc(s.code)}</td><td>${s.grade?s.grade+'학년':''}</td><td>${esc(s.hr)}</td><td>${v.filter(e=>e.m==='P').length}</td><td>${v.filter(e=>e.m==='S').length}</td><td ${mi?'style="color:var(--err);font-weight:bold"':''}>${mi}</td></tr>`; }).join('')}</table></div>`;
+  return h;
+}
+function rStaff(){
+  if(!S.staff.length) return `<div class="card empty">① 설정에서 지원인력 인원을 입력해 주세요.</div>`;
+  if(!staffById(UI.staff)) UI.staff=S.staff[0].id; const st=staffById(UI.staff);
+  const nb=id=>keys().filter(k=>isBad(id,k)).length;
+  let h=`<div class="card"><div class="pills noprint">${S.staff.map(x=>`<button class="pill ${x.id===st.id?'on':''}" onclick="UI.staff='${x.id}';UI.offEdit=false;render()">${esc(x.name)}${nb(x.id)?'<span class="x">!</span>':''}</button>`).join('')}</div>
+    <h2>${esc(st.name)} 시간표 <span class="cnt">${TYPE[st.type]} / 지원 ${keys().filter(k=>locsAt(st.id,k).length).length}시간</span></h2>
+    <div class="row noprint"><button class="${UI.offEdit?'b':'b2'}" onclick="UI.offEdit=!UI.offEdit;render()">${UI.offEdit?'근무 외 시간 설정 끝내기':'근무 외 시간 설정'}</button>
+      <span class="hint">${UI.offEdit?'근무하지 않는 시간(출근 전, 연수 등)을 눌러 표시하세요.':'빨간 테두리 칸은 같은 시간 두 곳 배정 또는 근무 외 배정입니다.'}</span></div>`;
+  h+=ttWrap('',k=>{
+    const list=(IDX[st.id]||{})[k]||[]; const by={}; list.forEach(x=>(by[x.loc]=by[x.loc]||[]).push(x));
+    const bad=isBad(st.id,k); const bg=list.length? (list.every(x=>x.m==='P')?'var(--PL)':'var(--SL)') : '';
+    return `<td class="${st.off[k]?'off':''} ${bad?'bad':''} ${UI.offEdit?'c':''}" ${UI.offEdit?`onclick="toggleOff('${k}')"`:''} style="text-align:left;${bg&&!st.off[k]?'background:'+bg:''}">${st.off[k]?'<div class="cnt">근무 외</div>':''}
+      ${Object.entries(by).map(([loc,xs])=>`<div><b style="font-size:12px">${esc(locLabel(loc))}</b><br>${xs.map(x=>esc(x.s.code)).join(', ')}</div>`).join('')}</td>`;
+  });
+  return h+`</div>`;
+}
+function toggleOff(k){ const st=staffById(UI.staff); if(st.off[k]) delete st.off[k]; else st.off[k]=1; commit(); }
+function rAll(){
+  let h=`<div class="card"><h2>학교 전체 인력 배치 <span class="cnt">빨간색은 중복 또는 근무 외 배정</span></h2>`;
+  h+=ttWrap('',k=>`<td style="text-align:left">${S.staff.map(x=>{ const l=locsAt(x.id,k); if(!l.length) return '';
+      return `<div class="tag ${isBad(x.id,k)?'tE':x.type==='aide'?'tA':'tW'}">${esc(x.name)}: ${l.map(locLabel).map(esc).join(' / ')}</div>`; }).join('')}</td>`);
+  h+=`<h3>인력별 요약</h3><table class="lt"><tr><th>이름</th><th>구분</th><th>지원 시간</th><th>지원 학생</th><th>점검</th></tr>
+    ${S.staff.map(x=>{ const st=new Set(); Object.values(IDX[x.id]||{}).forEach(l=>l.forEach(y=>st.add(y.s.code))); const nb=keys().filter(k=>isBad(x.id,k)).length;
+      return `<tr><td>${esc(x.name)}</td><td>${TYPE[x.type]}</td><td>${keys().filter(k=>locsAt(x.id,k).length).length}</td><td>${[...st].sort(cmpKo).join(', ')}</td><td>${nb?`<span class="tag tE">문제 ${nb}건</span>`:'<span class="tag" style="background:var(--okL);color:var(--ok)">정상</span>'}</td></tr>`; }).join('')}</table></div>`;
+  return h;
+}
+let ISS=[];
+function rChk(iss){
+  ISS=iss;
+  if(!iss.length) return `<div class="card"><h2>점검 결과</h2><div class="empty" style="color:var(--ok);font-weight:bold">발견된 문제가 없습니다.</div></div>`;
+  const ne=iss.filter(x=>x.lv==='err').length;
+  return `<div class="card"><h2>점검 결과 <span class="cnt">오류 ${ne}건, 확인 필요 ${iss.length-ne}건</span></h2>
+    ${iss.map((x,i)=>`<div class="issue"><span class="lv ${x.lv}">${x.lv==='err'?'오류':'확인'}</span><span class="m">${esc(x.msg)}</span><button class="b2 sm noprint" onclick="ISS[${i}].go();render()">바로 가기</button></div>`).join('')}</div>`;
+}
+
+/* ===== 저장, 불러오기, 초기화 ===== */
+function dl(name,text){ dlBlob(new Blob([text],{type:'application/json'}),name); }
+function dlBuf(buf,name){ dlBlob(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),name); }
+function dlBlob(b,name){ const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},800); }
+function base(){ return S.school? S.school.replace(/[^\w가-힣 .\-]/g,'')+'_' : ''; }
+function expAll(){ dl(`${base()}특수학급시간표_전체_${today()}.json`, JSON.stringify({kind:'all',data:S})); setStatus('파일로 저장했습니다'); }
+function expCommon(){
+  dl(`${base()}공통정보_${today()}.json`, JSON.stringify({kind:'common',data:{school:S.school,year:S.year,level:S.level,days:S.days,slots:S.slots,staff:S.staff,homerooms:S.homerooms,seq:S.seq,classes:S.classes.map(c=>({id:c.id,name:c.name,teacher:c.teacher}))}}));
+}
+function expClsPick(){
+  if(!S.classes.length) return alert('특수학급이 없습니다.');
+  let c=S.classes[0];
+  if(S.classes.length>1){ const n=prompt('저장할 학급 번호를 입력하세요.\n'+S.classes.map((x,i)=>`${i+1}. ${x.name}`).join('\n'),'1'); if(n===null) return; c=S.classes[(parseInt(n)||1)-1]; if(!c) return alert('번호를 다시 확인해 주세요.'); }
+  dl(`${base()}${c.name.replace(/[^\w가-힣 .\-]/g,'')}_${today()}.json`, JSON.stringify({kind:'class',data:c,staff:S.staff.map(x=>({id:x.id,name:x.name})),slots:S.slots}));
+}
+function remap(src,students){
+  const map={}; (src||[]).forEach(x=>{ const t=S.staff.find(y=>y.id===x.id)||S.staff.find(y=>y.name===x.name); map[x.id]=t?t.id:''; });
+  let lost=0; students.forEach(s=>{ for(const k in s.sched){ const e=s.sched[k]; if(e.st){ const n=staffById(e.st)?e.st:(map[e.st]||''); if(!n) lost++; e.st=n; } } }); return lost;
+}
+function impAny(){
+  pickFile('.json',f=>{ const r=new FileReader(); r.onload=e=>{
+    let o; try{ o=JSON.parse(e.target.result); }catch(err){ return alert('이 프로그램에서 저장한 파일이 아닙니다.'); }
+    if(o.kind==='all'){ if(!confirm('현재 내용을 불러온 파일 내용으로 바꿀까요?')) return; S=norm(o.data); UI.tab='stu'; commit(); return; }
+    if(o.kind==='common'){
+      if(!confirm('공통 정보(학교 정보, 시간 구성, 지원인력, 원적학급 시간표)를 불러올까요? 입력한 학생 시간표는 유지됩니다.')) return;
+      const d=o.data, old=S.staff; Object.assign(S,{school:d.school,year:d.year,level:d.level||S.level,days:d.days,slots:d.slots,homerooms:d.homerooms||{}});
+      S.staff=norm({staff:d.staff}).staff; remap(old,allStu().map(x=>x.s));
+      d.classes.forEach(c=>{ const ex=S.classes.find(x=>x.id===c.id)||S.classes.find(x=>x.name===c.name); if(ex) Object.assign(ex,c); else S.classes.push({...c,students:[]}); });
+      S.seq=Math.max(S.seq||0,d.seq||0); S=norm(S); commit(); return alert('공통 정보를 불러왔습니다.');
+    }
+    if(o.kind==='class'){
+      if(o.slots&&o.slots.join('|')!==S.slots.join('|')&&!confirm('시간 구성이 달라 시간표가 어긋날 수 있습니다. 계속할까요?')) return;
+      const c=norm({classes:[o.data]}).classes[0]; const ex=S.classes.find(x=>x.id===c.id)||S.classes.find(x=>x.name===c.name);
+      if(ex&&!confirm(`${ex.name}의 학생 시간표를 불러온 내용으로 바꿀까요?`)) return;
+      const lost=remap(o.staff,c.students); c.students.forEach(s=>{ if(s.hr) ensureHr(s.hr); });
+      if(ex) Object.assign(ex,{name:c.name,teacher:c.teacher,students:c.students}); else S.classes.push(c);
+      commit(); return alert(`${c.name}을(를) 불러왔습니다.${lost?`\n현재 명단에 없는 인력이 배정된 ${lost}개 시간은 미배정으로 바뀌었습니다.`:''}`);
+    }
+    alert('이 프로그램에서 저장한 파일이 아닙니다.');
+  }; r.readAsText(f,'utf-8'); });
+}
+function resetAll(){
+  if(!confirm('모든 내용을 지우고 처음 상태로 돌아갑니다.\n지우기 전에 [저장하기 > 전체 저장]으로 파일을 저장해 두셨나요?\n\n[확인]을 누르면 초기화됩니다.')) return;
+  S=def(); UI={tab:'set',res:'cls'}; commit();
+}
+
+/* ===== 엑셀 출력 ===== */
+const BORDER={top:{style:'thin',color:{argb:'FF9AA5B4'}},left:{style:'thin',color:{argb:'FF9AA5B4'}},bottom:{style:'thin',color:{argb:'FF9AA5B4'}},right:{style:'thin',color:{argb:'FF9AA5B4'}}};
+const fill=hex=>({type:'pattern',pattern:'solid',fgColor:{argb:'FF'+hex}});
+const XC={head:'3D5A80',time:'EEF1F6',P:'DBE8FF',S:'FFE7CF',lunch:'F3F4F6',err:'FDE3E3',off:'E2E5EA',title:'2B5FB4'};
+const used=new Set();
+function sheetName(n){ let s=String(n).replace(/[\[\]\:\*\?\/\\]/g,'_').slice(0,28)||'시트'; let b=s,i=2; while(used.has(s)) s=b+'_'+(i++); used.add(s); return s; }
+/* 시간표 시트 1개: cellFn(k) → {t:텍스트, f:배경색 키 또는 hex, bold} */
+function ttSheet(wb,name,title,subtitle,cellFn,legend){
+  const ws=wb.addWorksheet(sheetName(name),{pageSetup:{paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:1,margins:{left:.4,right:.4,top:.5,bottom:.5,header:.2,footer:.2}}});
+  const nc=S.days.length+1;
+  ws.columns=[{width:13},...S.days.map(()=>({width:24}))];
+  ws.mergeCells(1,1,1,nc); const t=ws.getCell(1,1); t.value=title; t.font={bold:true,size:16,color:{argb:'FF'+XC.title}}; t.alignment={vertical:'middle'}; ws.getRow(1).height=28;
+  ws.mergeCells(2,1,2,nc); const st=ws.getCell(2,1); st.value=subtitle||''; st.font={size:10,color:{argb:'FF6B7280'}};
+  const hr=ws.getRow(3); hr.values=['시간',...S.days]; hr.height=24;
+  hr.eachCell(c=>{ c.fill=fill(XC.head); c.font={bold:true,color:{argb:'FFFFFFFF'},size:12}; c.alignment={horizontal:'center',vertical:'middle'}; c.border=BORDER; });
+  S.slots.forEach((sl,i)=>{
+    const r=ws.getRow(4+i); r.height=isLunch(K(0,i))?32:50;
+    const tc=r.getCell(1); tc.value=slLabel(sl); tc.fill=fill(XC.time); tc.font={bold:true}; tc.alignment={horizontal:'center',vertical:'middle'}; tc.border=BORDER;
+    S.days.forEach((_,d)=>{ const v=cellFn(K(d,i))||{}; const c=r.getCell(d+2);
+      c.value=v.t||''; c.alignment={horizontal:'center',vertical:'middle',wrapText:true}; c.border=BORDER; c.font={size:10.5,bold:!!v.bold,color:{argb:'FF'+(v.fc||'222222')}};
+      const f=v.f? (XC[v.f]||v.f) : (isLunch(K(d,i))?XC.lunch:null); if(f) c.fill=fill(f); });
+  });
+  if(legend){ const lr=4+S.slots.length+1; let col=1;
+    legend.forEach(([txt,f])=>{ const c=ws.getCell(lr,col); c.value=txt; c.fill=fill(XC[f]||f); c.border=BORDER; c.alignment={horizontal:'center'}; c.font={size:9.5}; col++; }); }
+  return ws;
+}
+async function expXlsx(){
+  if(!needX()) return; buildIdx(); used.clear();
+  const wb=new ExcelJS.Workbook(); wb.creator='특수학급 시간표 도우미';
+  const sub=[S.school,S.year&&S.year+'학년도',LEVEL[S.level].n].filter(Boolean).join(' ');
+  const sn=id=>(staffById(id)||{}).name||'';
+  // 1. 학교 전체 인력 배치
+  ttSheet(wb,'전체 인력 배치','학교 전체 지원인력 배치표',sub,k=>{
+    const lines=[]; let bad=false;
+    S.staff.forEach(x=>{ const l=locsAt(x.id,k); if(l.length){ lines.push(`${x.name}: ${l.map(locLabel).join(' / ')}`); if(isBad(x.id,k)) bad=true; } });
+    return {t:lines.join('\n'), f:bad?'err':null};
+  },[['중복 또는 근무 외','err']]);
+  // 2. 학급별
+  S.classes.forEach(c=>ttSheet(wb,c.name+' 운영',`${c.name} 운영 시간표`,[sub,c.teacher&&'담당 '+c.teacher].filter(Boolean).join(' / '),k=>{
+    const P=c.students.filter(s=>(s.sched[k]||{}).m==='P'), X=c.students.filter(s=>(s.sched[k]||{}).m==='S');
+    const st=[...new Set(P.map(s=>s.sched[k].st).filter(Boolean))].map(sn);
+    const t=[P.length?`${P.map(s=>s.code).join(', ')} (${P.length}명)`:'', st.length?'지원: '+st.join(', '):'', X.length?'원적 지원: '+X.map(s=>`${s.code}(${s.hr})`).join(', '):''].filter(Boolean).join('\n');
+    return {t, f:P.length?'P':(X.length?'S':null), bold:!!P.length};
+  },[['특수학급 수업','P'],['원적학급 지원','S']]));
+  // 3. 학생별
+  allStu().forEach(({s,c})=>{ const g=(S.homerooms[s.hr]||{grid:{}}).grid;
+    ttSheet(wb,s.code,`${s.code} 개인 시간표`,[sub,c.name,s.grade&&s.grade+'학년','원적학급 '+(s.hr||'-')].filter(Boolean).join(' / '),k=>{
+      const e=s.sched[k]||{}; const su=g[k]||'';
+      if(e.m==='P') return {t:`[특수학급] ${su}`+(e.st?`\n지원: ${sn(e.st)}`:''), f:'P', bold:true};
+      if(e.m==='S') return {t:`${su}\n지원: ${e.st?sn(e.st):'미배정'}`, f:e.st?'S':'err'};
+      return {t:su};
+    },[['특수학급 수업','P'],['통합 + 지원','S'],['인력 미배정','err']]); });
+  // 4. 인력별
+  S.staff.forEach(x=>ttSheet(wb,x.name,`${x.name} 근무 시간표`,[sub,TYPE[x.type]].join(' / '),k=>{
+    const l=(IDX[x.id]||{})[k]||[]; const by={}; l.forEach(y=>(by[y.loc]=by[y.loc]||[]).push(y));
+    const t=Object.entries(by).map(([loc,ys])=>`${locLabel(loc)}\n${ys.map(y=>y.s.code).join(', ')}`).join('\n');
+    if(x.off[k]) return {t:'근무 외'+(t?'\n'+t:''), f:t?'err':'off', fc:'6B7280'};
+    return {t, f:isBad(x.id,k)?'err':(l.length?(l.every(y=>y.m==='P')?'P':'S'):null)};
+  },[['특수학급 지원','P'],['원적학급 지원','S'],['근무 외','off'],['중복','err']]));
+  // 5. 점검
+  const iss=issues(); const ws=wb.addWorksheet(sheetName('점검 결과'));
+  ws.columns=[{width:10},{width:90}];
+  ws.addRow(['구분','내용']).eachCell(c=>{ c.fill=fill(XC.head); c.font={bold:true,color:{argb:'FFFFFFFF'}}; c.border=BORDER; });
+  (iss.length?iss:[{lv:'',msg:'발견된 문제가 없습니다.'}]).forEach(x=>{ const r=ws.addRow([x.lv==='err'?'오류':x.lv?'확인':'',x.msg]); r.eachCell(c=>c.border=BORDER); if(x.lv==='err') r.getCell(1).fill=fill(XC.err); });
+  dlBuf(await wb.xlsx.writeBuffer(), `${base()}특수학급시간표_${today()}.xlsx`);
+}
+
+/* ===== 예시 데이터 ===== */
+function loadSample(){
+  if(S.classes.length&&!confirm('현재 내용을 예시 데이터로 바꿀까요?')) return;
+  S=def(); S.school='예시중학교'; S.year='2027';
+  const subj=['국어','수학','영어','사회','과학','체육','음악','미술','기술가정','도덕','정보','창체'];
+  ['1-1','1-3','2-2','3-1'].forEach((h,hi)=>{ const g=ensureHr(h).grid; S.days.forEach((_,d)=>S.slots.forEach((sl,i)=>{ g[K(d,i)]=sl==='점심'?'점심':subj[(d*3+i*5+hi*7)%subj.length]; })); });
+  S.staff=[{id:uid(),type:'aide',name:'실무사1',off:{}},{id:uid(),type:'aide',name:'실무사2',off:{}},{id:uid(),type:'sw',name:'사회복무요원1',off:{}}];
+  const mk=(code,grade,hr)=>{ const s=newStudent(); Object.assign(s,{code,grade,hr}); return s; };
+  S.classes=[{id:uid(),name:'특수학급1',teacher:'',students:[mk('S-01','1','1-1'),mk('S-02','1','1-3'),mk('S-03','2','2-2')]},
+             {id:uid(),name:'특수학급2',teacher:'',students:[mk('S-04','3','3-1'),mk('S-05','2','2-2')]}];
+  S.seq=5; const [a1,a2,sw]=S.staff;
+  const by=(s,sub,m,st)=>{ const g=S.homerooms[s.hr].grid; keys().forEach(k=>{ if(g[k]===sub) s.sched[k]={m,st:m==='S'?(st||''):''}; }); };
+  const [s1,s2,s3]=S.classes[0].students,[s4,s5]=S.classes[1].students;
+  by(s1,'국어','P'); by(s1,'수학','P'); by(s1,'점심','S',a1.id); by(s1,'체육','S',a1.id);
+  by(s2,'국어','P'); by(s2,'수학','P'); by(s2,'과학','S',sw.id);
+  by(s3,'국어','P'); by(s3,'영어','P',a2.id); by(s3,'체육','S',a2.id);
+  by(s4,'수학','P'); by(s4,'국어','P'); by(s4,'사회','S',a1.id); by(s4,'점심','S',a2.id);
+  by(s5,'수학','P'); by(s5,'음악','S');
+  sw.off[K(0,0)]=1;
+  // 중복 배정 예시 1건
+  const ky=keys().find(k=>(s1.sched[k]||{}).m==='S'&&!(s4.sched[k])); if(ky){ s1.sched[ky].st=a2.id; s4.sched[ky]={m:'S',st:a2.id}; }
+  UI={tab:'stu',res:'cls'}; commit();
+}
+
+render();
+if(!S.classes.length) setStatus('입력된 내용 없음');
+</script>
+</body>
+</html>
